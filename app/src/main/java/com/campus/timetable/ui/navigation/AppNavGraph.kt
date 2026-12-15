@@ -1,5 +1,13 @@
 package com.campus.timetable.ui.navigation
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -47,7 +55,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
@@ -83,7 +93,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.campus.timetable.data.local.LocalPrefsManager
+import com.campus.timetable.data.update.AppRelease
+import com.campus.timetable.data.update.GitHubReleaseUpdater
+import com.campus.timetable.data.update.ReleaseCheckResult
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 sealed class BottomNavItem(val route: String, val label: String, val icon: ImageVector) {
     data object Schedule : BottomNavItem("schedule", "课表", Icons.Default.CalendarMonth)
@@ -120,14 +137,69 @@ fun MainAppScaffold(
     val taskUiState by taskViewModel.uiState.collectAsState()
     val context = LocalContext.current
     val localPrefs = remember(context) { LocalPrefsManager(context) }
+    val acrylicBarsEnabled by localPrefs.acrylicBarsEnabled.collectAsState()
+    val cardShadowsEnabled by localPrefs.scheduleCardShadowsEnabled.collectAsState()
+    val scope = rememberCoroutineScope()
     @Suppress("DEPRECATION")
     val currentVersionName = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-            .getOrNull() ?: "1.1.8"
+            .getOrNull() ?: "1.2.0"
     }
     var showReleaseNotes by remember(currentVersionName) { mutableStateOf(false) }
+    var showFeatureGuide by remember { mutableStateOf(false) }
+    var pendingRelease by remember { mutableStateOf<AppRelease?>(null) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    var pendingInstallFile by remember { mutableStateOf<File?>(null) }
+
+    fun launchApkInstaller(file: File) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(installIntent)
+    }
+
+    val installPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val file = pendingInstallFile
+        if (file != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && context.packageManager.canRequestPackageInstalls()) {
+            pendingInstallFile = null
+            runCatching { launchApkInstaller(file) }.onFailure {
+                updateStatus = "无法打开系统安装器，请稍后重试。"
+            }
+        }
+    }
+
+    fun checkForUpdates(manual: Boolean) {
+        if (isCheckingUpdate) return
+        isCheckingUpdate = true
+        scope.launch {
+            try {
+                when (val result = withContext(Dispatchers.IO) { GitHubReleaseUpdater.check(currentVersionName) }) {
+                    is ReleaseCheckResult.UpdateAvailable -> {
+                        pendingRelease = result.release
+                        updateStatus = "发现新版本 ${result.release.version}"
+                    }
+                    ReleaseCheckResult.UpToDate -> if (manual) updateStatus = "当前已是最新版本。"
+                    ReleaseCheckResult.NoRelease -> if (manual) updateStatus = "GitHub 尚未发布可下载的 APK。"
+                }
+            } catch (_: Exception) {
+                if (manual) updateStatus = "检查失败，请检查网络后重试。"
+            } finally {
+                isCheckingUpdate = false
+            }
+        }
+    }
+
     LaunchedEffect(currentVersionName) {
-        if (localPrefs.shouldShowUpdateNotes(currentVersionName)) showReleaseNotes = true
+        if (localPrefs.shouldShowUpdateNotes(currentVersionName)) {
+            showReleaseNotes = true
+        } else if (localPrefs.shouldShowFeatureGuide()) {
+            showFeatureGuide = true
+        }
+        checkForUpdates(manual = false)
     }
     val attendanceRule by localPrefs.attendanceRule.collectAsState()
     val courseLeaveOverrides by localPrefs.courseLeaveOverrides.collectAsState()
@@ -170,6 +242,7 @@ fun MainAppScaffold(
                 topBar = {
                     if (currentTabRoute == BottomNavItem.Schedule.route) {
                         TopAppBar(
+                            modifier = Modifier.then(if (acrylicBarsEnabled) Modifier.shadow(6.dp) else Modifier),
                             title = {
                                 Column(
                                     modifier = Modifier.clickable(enabled = !isViewingCurrentWeek) {
@@ -198,7 +271,13 @@ fun MainAppScaffold(
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = scheduleUiState.settings.weekHeaderAlpha)
+                                containerColor = (if (acrylicBarsEnabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+                                    .copy(alpha = scheduleUiState.settings.weekHeaderAlpha * if (acrylicBarsEnabled) 0.72f else 1f),
+                                scrolledContainerColor = (if (acrylicBarsEnabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+                                    .copy(alpha = scheduleUiState.settings.weekHeaderAlpha * if (acrylicBarsEnabled) 0.72f else 1f),
+                                titleContentColor = if (scheduleUiState.settings.scheduleTextColorMode == "WHITE") Color.White else Color.Black,
+                                actionIconContentColor = if (scheduleUiState.settings.scheduleTextColorMode == "WHITE") Color.White else Color.Black,
+                                navigationIconContentColor = if (scheduleUiState.settings.scheduleTextColorMode == "WHITE") Color.White else Color.Black
                             ),
                             actions = {
                                 IconButton(onClick = { navController.navigate(ROUTE_COURSE_ADD) }) {
@@ -375,7 +454,12 @@ fun MainAppScaffold(
                     }
                 },
                 bottomBar = {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = scheduleUiState.settings.bottomBarAlpha)) {
+                    NavigationBar(
+                        modifier = Modifier.then(if (acrylicBarsEnabled) Modifier.shadow(8.dp) else Modifier),
+                        containerColor = (if (acrylicBarsEnabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+                            .copy(alpha = scheduleUiState.settings.bottomBarAlpha * if (acrylicBarsEnabled) 0.72f else 1f),
+                        tonalElevation = if (acrylicBarsEnabled) 8.dp else 0.dp
+                    ) {
                         navItems.forEach { item ->
                             NavigationBarItem(
                                 selected = currentTabRoute == item.route,
@@ -401,7 +485,9 @@ fun MainAppScaffold(
                         onJumpToCurrentWeek = { scheduleViewModel.jumpToCurrentWeek() },
                         onCourseClick = { card -> selectedCoursePair = card.course.id to card.schedule.id },
                         onTaskClick = { task -> selectedTaskId = task.id },
-                        onInsertSampleCourses = { scheduleViewModel.insertSampleCourses() }
+                onInsertSampleCourses = { scheduleViewModel.insertSampleCourses() },
+                acrylicBarsEnabled = acrylicBarsEnabled,
+                cardShadowsEnabled = cardShadowsEnabled
                     )
 
                     if (currentTabRoute == BottomNavItem.Tasks.route) {
@@ -549,15 +635,22 @@ fun MainAppScaffold(
         composable(ROUTE_APPEARANCE_DISPLAY) {
             AppearanceDisplaySettingsScreen(
                 settings = scheduleUiState.settings,
+                acrylicBarsEnabled = acrylicBarsEnabled,
+                cardShadowsEnabled = cardShadowsEnabled,
                 onBack = { navController.popBackStack() },
-                onUpdateSettings = { scheduleViewModel.updateSettings(it) }
+                onUpdateSettings = { scheduleViewModel.updateSettings(it) },
+                onAcrylicBarsChanged = { localPrefs.setAcrylicBarsEnabled(it) },
+                onCardShadowsChanged = { localPrefs.setScheduleCardShadowsEnabled(it) }
             )
         }
 
         composable(ROUTE_ABOUT) {
             AboutScreen(
                 onBack = { navController.popBackStack() },
-                onOpenUpdateHistory = { navController.navigate(ROUTE_UPDATE_HISTORY) }
+                onOpenUpdateHistory = { navController.navigate(ROUTE_UPDATE_HISTORY) },
+                onCheckForUpdate = { updateStatus = null; checkForUpdates(manual = true) },
+                updateStatus = updateStatus,
+                isCheckingUpdate = isCheckingUpdate
             )
         }
 
@@ -714,24 +807,109 @@ fun MainAppScaffold(
         val dismissReleaseNotes = {
             localPrefs.markUpdateNotesShown(currentVersionName)
             showReleaseNotes = false
+            if (localPrefs.shouldShowFeatureGuide()) showFeatureGuide = true
         }
         AlertDialog(
             onDismissRequest = dismissReleaseNotes,
             title = { Text("版本更新 · $currentVersionName") },
             text = {
                 Column {
-                    Text("外观更新", color = MaterialTheme.colorScheme.primary)
-                    Text("• 周数和时间文字可切换黑色或白色。")
-                    Text("• 课程编辑新增自定义色盘和区分度更高的预设色。")
-                    Text("功能更新", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
-                    Text("• 关于页面新增历史更新内容。")
-                    Text("上次更新 · 1.1.7", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
-                    Text("• 增加考勤记录管理、任务背景与卡片设置，并改善课表底部滚动空间。")
+                    Text("功能更新", color = MaterialTheme.colorScheme.primary)
+                    Text("• 关于页和启动时可以检测 GitHub Release，并下载新版本 APK。")
+                    Text("• 新增考勤、重修警告和课程任务的新手指引。")
+                    Text("外观更新", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                    Text("• 课表顶部和底部栏新增雾透风格，可调透明度。")
+                    Text("• 当前日期标记、单字星期标题，以及课程卡片阴影开关。")
+                    Text("• 优化课程名称与地点的字号层级。")
+                    Text("上次更新 · 1.1.8", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                    Text("• 关于页图标、时间文字颜色和课程颜色选择优化。")
                 }
             },
             confirmButton = {
                 TextButton(onClick = dismissReleaseNotes) { Text("知道了") }
             }
+        )
+    }
+
+    if (showFeatureGuide) {
+        val dismissGuide = {
+            localPrefs.markFeatureGuideShown()
+            showFeatureGuide = false
+        }
+        AlertDialog(
+            onDismissRequest = dismissGuide,
+            title = { Text("哈基米课程表使用指南") },
+            text = {
+                Column {
+                    Text("• 点开课程卡片，可标记每次上课的考勤情况。")
+                    Text("• 在全局设置中可调整考勤规则，并查看重修警告。", modifier = Modifier.padding(top = 6.dp))
+                    Text("• 添加任务时关联课程，任务会和课表时间一起显示。", modifier = Modifier.padding(top = 6.dp))
+                    Text("• 你也可以设置课表背景、卡片透明度和文字颜色。", modifier = Modifier.padding(top = 6.dp))
+                }
+            },
+            confirmButton = { TextButton(onClick = dismissGuide) { Text("开始使用") } }
+        )
+    }
+
+    val releaseToInstall = pendingRelease
+    if (releaseToInstall != null && !showReleaseNotes && !showFeatureGuide && !isDownloadingUpdate) {
+        AlertDialog(
+            onDismissRequest = { pendingRelease = null },
+            title = { Text("发现新版本 ${releaseToInstall.version}") },
+            text = {
+                Column {
+                    Text("可以从 GitHub 下载更新。下载完成后，Android 会打开系统安装界面供你确认。")
+                    if (releaseToInstall.notes.isNotBlank()) {
+                        Text(releaseToInstall.notes.take(500), modifier = Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        isDownloadingUpdate = true
+                        try {
+                            val apk = withContext(Dispatchers.IO) { GitHubReleaseUpdater.download(context, releaseToInstall) }
+                            pendingInstallFile = apk
+                            pendingRelease = null
+                            updateStatus = "下载完成，正在准备安装。"
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()) {
+                                pendingInstallFile = null
+                                launchApkInstaller(apk)
+                            }
+                        } catch (error: Exception) {
+                            updateStatus = error.localizedMessage ?: "下载失败，请稍后重试。"
+                        } finally {
+                            isDownloadingUpdate = false
+                        }
+                    }
+                }) { Text("下载并安装") }
+            },
+            dismissButton = { TextButton(onClick = { pendingRelease = null }) { Text("稍后") } }
+        )
+    }
+
+    if (isDownloadingUpdate) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("正在下载更新") },
+            text = { Text("下载完成后会打开 Android 系统安装界面。") },
+            confirmButton = {}
+        )
+    }
+
+    if (pendingInstallFile != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+        AlertDialog(
+            onDismissRequest = { pendingInstallFile = null },
+            title = { Text("需要允许安装应用") },
+            text = { Text("Android 要求你允许哈基米课程表安装从 GitHub 下载的更新。打开系统设置并允许后，会继续安装。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val settingsIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                    installPermissionLauncher.launch(settingsIntent)
+                }) { Text("前往设置") }
+            },
+            dismissButton = { TextButton(onClick = { pendingInstallFile = null }) { Text("取消") } }
         )
     }
 }

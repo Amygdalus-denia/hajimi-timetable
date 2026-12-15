@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,8 +41,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -59,6 +62,7 @@ import com.campus.timetable.domain.AttendanceRuleConfig
 import com.campus.timetable.domain.CourseLeaveOverride
 import com.campus.timetable.domain.RetakeWarningCalculator
 import com.campus.timetable.domain.RetakeWarningLevel
+import java.util.Calendar
 
 private val TASK_CARD_BG = Color(0xFFFFF1F2)
 private val TASK_CARD_BORDER = Color(0xFFE11D48)
@@ -75,7 +79,9 @@ fun ScheduleScreen(
     onJumpToCurrentWeek: () -> Unit,
     onCourseClick: (DisplayCourseCard) -> Unit,
     onTaskClick: (TaskEntity) -> Unit,
-    onInsertSampleCourses: () -> Unit
+    onInsertSampleCourses: () -> Unit,
+    acrylicBarsEnabled: Boolean = true,
+    cardShadowsEnabled: Boolean = true
 ) {
     val timetable = uiState.timetable
     val totalWeeks = (timetable?.totalWeeks ?: 20).coerceAtLeast(1)
@@ -180,6 +186,8 @@ fun ScheduleScreen(
                 semesterStartDate = timetable?.semesterStartDate ?: "",
                 uiState = uiState,
                 warningLevelByCourseId = warningLevelByCourseId,
+                acrylicBarsEnabled = acrylicBarsEnabled,
+                cardShadowsEnabled = cardShadowsEnabled,
                 onCourseClick = onCourseClick,
                 onTaskClick = onTaskClick
             )
@@ -223,6 +231,8 @@ private fun WeekSchedulePage(
     semesterStartDate: String,
     uiState: ScheduleUiState,
     warningLevelByCourseId: Map<Long, RetakeWarningLevel>,
+    acrylicBarsEnabled: Boolean,
+    cardShadowsEnabled: Boolean,
     onCourseClick: (DisplayCourseCard) -> Unit,
     onTaskClick: (TaskEntity) -> Unit
 ) {
@@ -235,7 +245,7 @@ private fun WeekSchedulePage(
             if (settings.showSunday) add(7)
         }
     }
-    val dayLabels = remember { listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日") }
+    val dayLabels = remember { listOf("一", "二", "三", "四", "五", "六", "日") }
     val (month, weekDates) = remember(semesterStartDate, pageWeek) {
         calculateWeekHeaderDates(semesterStartDate, pageWeek)
     }
@@ -291,7 +301,16 @@ private fun WeekSchedulePage(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f * settings.globalUiAlpha))
+                .background(
+                    if (acrylicBarsEnabled) Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.78f * settings.weekHeaderAlpha),
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f * settings.weekHeaderAlpha)
+                        )
+                    ) else Brush.verticalGradient(
+                        listOf(MaterialTheme.colorScheme.surface.copy(alpha = settings.weekHeaderAlpha))
+                    )
+                )
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -308,8 +327,25 @@ private fun WeekSchedulePage(
             }
 
             dayIndices.forEach { day ->
+                val today = Calendar.getInstance().get(Calendar.DAY_OF_WEEK).let {
+                    when (it) {
+                        Calendar.MONDAY -> 1
+                        Calendar.TUESDAY -> 2
+                        Calendar.WEDNESDAY -> 3
+                        Calendar.THURSDAY -> 4
+                        Calendar.FRIDAY -> 5
+                        Calendar.SATURDAY -> 6
+                        else -> 7
+                    }
+                }
+                val isToday = pageWeek == (uiState.timetable?.currentWeek ?: -1) && day == today
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(if (isToday && cardShadowsEnabled) Modifier.shadow(4.dp, RoundedCornerShape(10.dp)) else Modifier)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else Color.Transparent)
+                        .padding(vertical = 3.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -439,6 +475,7 @@ private fun WeekSchedulePage(
                                 showRiskWarning = settings.showRiskWarning,
                                 riskWarningMinLevel = settings.riskWarningMinLevel,
                                 riskWarningAlpha = settings.riskWarningAlpha,
+                                showShadow = cardShadowsEnabled,
                                 textColorHex = settings.textColorHex,
                                 textSizeSp = settings.textSizeSp,
                                 modifier = Modifier
@@ -636,6 +673,7 @@ private fun CourseCardItem(
     showRiskWarning: Boolean,
     riskWarningMinLevel: String,
     riskWarningAlpha: Float,
+    showShadow: Boolean,
     textColorHex: String,
     textSizeSp: Int,
     modifier: Modifier = Modifier,
@@ -667,6 +705,7 @@ private fun CourseCardItem(
 
     Box(
         modifier = modifier
+            .then(if (showShadow) Modifier.shadow(5.dp, RoundedCornerShape(cornerRadiusDp.dp)) else Modifier)
             .clip(RoundedCornerShape(cornerRadiusDp.dp))
             .background(baseColor)
             .clickable { onClick() }
@@ -676,10 +715,11 @@ private fun CourseCardItem(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier.weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                val titleSize = minOf(textSizeSp.toFloat(), ((maxWidth.value - 6f) / 3.05f).coerceAtLeast(9f))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (!card.isCurrentWeekActive) {
                     Text(
                         text = "[非本周]",
@@ -693,8 +733,8 @@ private fun CourseCardItem(
                 Text(
                     text = card.course.name,
                     color = textColor,
-                    fontSize = textSizeSp.sp,
-                    lineHeight = (textSizeSp + 2).sp,
+                    fontSize = titleSize.sp,
+                    lineHeight = (titleSize + 1).sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -703,11 +743,12 @@ private fun CourseCardItem(
                     Text(
                         text = location,
                         color = textColor.copy(alpha = 0.92f),
-                        fontSize = (textSizeSp - 1).coerceAtLeast(9).sp,
-                        lineHeight = (textSizeSp + 1).sp,
+                        fontSize = (titleSize - 2).coerceAtLeast(8f).sp,
+                        lineHeight = (titleSize - 0.5f).coerceAtLeast(9f).sp,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
                 }
             }
 

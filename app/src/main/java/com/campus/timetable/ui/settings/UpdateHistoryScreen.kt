@@ -33,6 +33,20 @@ private data class VersionHistoryEntry(
 
 private val VERSION_HISTORY = listOf(
     VersionHistoryEntry(
+        version = "1.2.0",
+        sections = listOf(
+            "功能更新" to listOf(
+                "关于页和启动时可检查 GitHub 最新版本，并下载 Release 中的 APK。",
+                "首次使用时提供考勤、重修警告和课程任务功能指引。"
+            ),
+            "外观更新" to listOf(
+                "课表顶部栏和底部导航栏新增雾透效果及独立透明度调节。",
+                "当前日期增加色块标记，星期标题简化为单字。",
+                "优化课程名称和地点字号层级，卡片与日期标记增加可开关的阴影。"
+            )
+        )
+    ),
+    VersionHistoryEntry(
         version = "1.1.8",
         sections = listOf(
             "外观更新" to listOf(

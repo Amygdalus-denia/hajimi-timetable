@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,7 +38,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(onBack: () -> Unit, onOpenUpdateHistory: () -> Unit) {
+fun AboutScreen(
+    onBack: () -> Unit,
+    onOpenUpdateHistory: () -> Unit,
+    onCheckForUpdate: () -> Unit,
+    updateStatus: String?,
+    isCheckingUpdate: Boolean
+) {
     val context = LocalContext.current
     val versionName = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -106,6 +113,15 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdateHistory: () -> Unit) {
                 ) {
                     Text("当前版本", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                     Text(versionName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onCheckForUpdate, enabled = !isCheckingUpdate, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (isCheckingUpdate) "正在检查更新…" else "检测新版本")
+                }
+                updateStatus?.let {
+                    Text(it, modifier = Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 

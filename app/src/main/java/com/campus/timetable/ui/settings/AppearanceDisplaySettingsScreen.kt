@@ -62,8 +62,12 @@ private val TASK_CARD_COLORS = listOf(
 @Composable
 fun AppearanceDisplaySettingsScreen(
     settings: AppSettingsEntity,
+    acrylicBarsEnabled: Boolean,
+    cardShadowsEnabled: Boolean,
     onBack: () -> Unit,
-    onUpdateSettings: (AppSettingsEntity) -> Unit
+    onUpdateSettings: (AppSettingsEntity) -> Unit,
+    onAcrylicBarsChanged: (Boolean) -> Unit,
+    onCardShadowsChanged: (Boolean) -> Unit
 ) {
     Scaffold(topBar = {
         TopAppBar(
@@ -83,6 +87,9 @@ fun AppearanceDisplaySettingsScreen(
                 AlphaSetting("弹出菜单背景", settings.popupMenuAlpha) { onUpdateSettings(settings.copy(popupMenuAlpha = it)) }
                 AlphaSetting("任务界面任务卡片", settings.taskCardAlpha) { onUpdateSettings(settings.copy(taskCardAlpha = it)) }
                 AlphaSetting("课表任务小卡片", settings.scheduleTaskCardAlpha) { onUpdateSettings(settings.copy(scheduleTaskCardAlpha = it)) }
+                ToggleLine("顶部栏与底栏雾透效果", acrylicBarsEnabled, onAcrylicBarsChanged)
+                Text("透明度可分别用上方的顶部栏和底部导航栏滑条调节。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ToggleLine("课程卡片与日期色块阴影", cardShadowsEnabled, onCardShadowsChanged)
             }
             SettingsCard(title = "任务卡片颜色") {
                 Text(

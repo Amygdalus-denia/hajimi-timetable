@@ -84,6 +84,30 @@ class LocalPrefsManager(context: Context) {
         prefs.edit().putString(KEY_LAST_UPDATE_NOTES_VERSION, versionName).apply()
     }
 
+    fun shouldShowFeatureGuide(): Boolean = !prefs.getBoolean(KEY_FEATURE_GUIDE_SHOWN, false)
+
+    fun markFeatureGuideShown() {
+        prefs.edit().putBoolean(KEY_FEATURE_GUIDE_SHOWN, true).apply()
+    }
+
+    fun isAcrylicBarsEnabled(): Boolean = prefs.getBoolean(KEY_ACRYLIC_BARS, true)
+
+    fun setAcrylicBarsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ACRYLIC_BARS, enabled).apply()
+        _acrylicBarsEnabled.value = enabled
+    }
+
+    private val _acrylicBarsEnabled = MutableStateFlow(isAcrylicBarsEnabled())
+    val acrylicBarsEnabled: StateFlow<Boolean> = _acrylicBarsEnabled.asStateFlow()
+
+    private val _scheduleCardShadowsEnabled = MutableStateFlow(prefs.getBoolean(KEY_SCHEDULE_CARD_SHADOWS, true))
+    val scheduleCardShadowsEnabled: StateFlow<Boolean> = _scheduleCardShadowsEnabled.asStateFlow()
+
+    fun setScheduleCardShadowsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SCHEDULE_CARD_SHADOWS, enabled).apply()
+        _scheduleCardShadowsEnabled.value = enabled
+    }
+
     fun updateAttendanceRule(config: AttendanceRuleConfig) {
         val safe = config.copy(
             retakeLimitDenominator = config.retakeLimitDenominator.coerceIn(2, 12),
@@ -357,5 +381,8 @@ class LocalPrefsManager(context: Context) {
         private const val KEY_APPEARANCE_PRESETS = "appearance_presets_json"
         private const val KEY_TIME_PRESETS = "time_schedule_presets_json"
         private const val KEY_LAST_UPDATE_NOTES_VERSION = "last_update_notes_version"
+        private const val KEY_FEATURE_GUIDE_SHOWN = "feature_guide_shown"
+        private const val KEY_ACRYLIC_BARS = "acrylic_bars_enabled"
+        private const val KEY_SCHEDULE_CARD_SHADOWS = "schedule_card_shadows_enabled"
     }
 }
