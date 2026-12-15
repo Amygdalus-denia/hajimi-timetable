@@ -272,9 +272,9 @@ fun MainAppScaffold(
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = (if (acrylicBarsEnabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
-                                    .copy(alpha = scheduleUiState.settings.weekHeaderAlpha * if (acrylicBarsEnabled) 0.72f else 1f),
+                                    .copy(alpha = scheduleUiState.settings.weekHeaderAlpha),
                                 scrolledContainerColor = (if (acrylicBarsEnabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
-                                    .copy(alpha = scheduleUiState.settings.weekHeaderAlpha * if (acrylicBarsEnabled) 0.72f else 1f),
+                                    .copy(alpha = scheduleUiState.settings.weekHeaderAlpha),
                                 titleContentColor = if (scheduleUiState.settings.scheduleTextColorMode == "WHITE") Color.White else Color.Black,
                                 actionIconContentColor = if (scheduleUiState.settings.scheduleTextColorMode == "WHITE") Color.White else Color.Black,
                                 navigationIconContentColor = if (scheduleUiState.settings.scheduleTextColorMode == "WHITE") Color.White else Color.Black
@@ -457,7 +457,7 @@ fun MainAppScaffold(
                     NavigationBar(
                         modifier = Modifier.then(if (acrylicBarsEnabled) Modifier.shadow(8.dp) else Modifier),
                         containerColor = (if (acrylicBarsEnabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
-                            .copy(alpha = scheduleUiState.settings.bottomBarAlpha * if (acrylicBarsEnabled) 0.72f else 1f),
+                            .copy(alpha = scheduleUiState.settings.bottomBarAlpha),
                         tonalElevation = if (acrylicBarsEnabled) 8.dp else 0.dp
                     ) {
                         navItems.forEach { item ->
