@@ -89,7 +89,7 @@ fun AppearanceDisplaySettingsScreen(
                 AlphaSetting("课表任务小卡片", settings.scheduleTaskCardAlpha) { onUpdateSettings(settings.copy(scheduleTaskCardAlpha = it)) }
                 ToggleLine("顶部栏与底栏雾透效果", acrylicBarsEnabled, onAcrylicBarsChanged)
                 Text("透明度可分别用上方的顶部栏和底部导航栏滑条调节。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ToggleLine("课程卡片与日期色块阴影", cardShadowsEnabled, onCardShadowsChanged)
+                ToggleLine("课程卡片与日期色块轻微浮起阴影", cardShadowsEnabled, onCardShadowsChanged)
             }
             SettingsCard(title = "任务卡片颜色") {
                 Text(
@@ -124,25 +124,6 @@ fun AppearanceDisplaySettingsScreen(
                             Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, fontSize = 11.sp)
                         }
                     }
-                }
-            }
-            SettingsCard(title = "周数与时间文字") {
-                Text(
-                    "根据背景选择更清楚的文字颜色",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = settings.scheduleTextColorMode == "BLACK",
-                        onClick = { onUpdateSettings(settings.copy(scheduleTextColorMode = "BLACK")) },
-                        label = { Text("黑色") }
-                    )
-                    FilterChip(
-                        selected = settings.scheduleTextColorMode == "WHITE",
-                        onClick = { onUpdateSettings(settings.copy(scheduleTextColorMode = "WHITE")) },
-                        label = { Text("白色") }
-                    )
                 }
             }
             SettingsCard(title = "重修警告") {

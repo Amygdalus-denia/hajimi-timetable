@@ -57,7 +57,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
@@ -74,6 +73,7 @@ import com.campus.timetable.ui.attendance.CourseDetailBottomSheet
 import com.campus.timetable.ui.course.CourseEditorScreen
 import com.campus.timetable.ui.importer.EduImportScreen
 import com.campus.timetable.ui.schedule.ScheduleScreen
+import com.campus.timetable.ui.schedule.ScheduleBackdrop
 import com.campus.timetable.ui.schedule.ScheduleViewModel
 import com.campus.timetable.ui.settings.CourseManagementScreen
 import com.campus.timetable.ui.settings.GlobalSettingsScreen
@@ -81,6 +81,7 @@ import com.campus.timetable.ui.settings.AppearanceDisplaySettingsScreen
 import com.campus.timetable.ui.settings.AboutScreen
 import com.campus.timetable.ui.settings.UpdateHistoryScreen
 import com.campus.timetable.ui.settings.TimeSettingsScreen
+import com.campus.timetable.ui.settings.TextSettingsScreen
 import com.campus.timetable.ui.task.SortOrder
 import com.campus.timetable.ui.task.TaskDetailBottomSheet
 import com.campus.timetable.ui.task.TaskDisplayItem
@@ -114,6 +115,7 @@ private const val ROUTE_TIME_SETTINGS = "time_settings"
 private const val ROUTE_COURSE_MANAGEMENT = "course_management"
 private const val ROUTE_GLOBAL_SETTINGS = "global_settings"
 private const val ROUTE_APPEARANCE_DISPLAY = "appearance_display"
+private const val ROUTE_TEXT_SETTINGS = "text_settings"
 private const val ROUTE_ABOUT = "about"
 private const val ROUTE_UPDATE_HISTORY = "update_history"
 private const val ROUTE_EDU_IMPORT = "edu_import"
@@ -219,30 +221,42 @@ fun MainAppScaffold(
     var taskEditorState by remember { mutableStateOf<Pair<Boolean, TaskEntity?>?>(null) }
     var selectedTaskId by remember { mutableStateOf<Long?>(null) }
 
+    Box(Modifier.fillMaxSize()) {
+    ScheduleBackdrop(settings = scheduleUiState.settings)
     NavHost(
         navController = navController,
         startDestination = ROUTE_MAIN_TABS,
         enterTransition = {
             slideIntoContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.Left,
-                animationSpec = tween(150, easing = FastOutSlowInEasing)
-            )
+                animationSpec = tween(260, easing = FastOutSlowInEasing)
+            ) + fadeIn(animationSpec = tween(220))
         },
-        exitTransition = { fadeOut(animationSpec = tween(150), targetAlpha = 0.94f) },
-        popEnterTransition = { fadeIn(animationSpec = tween(150), initialAlpha = 0.94f) },
+        exitTransition = {
+            slideOutOfContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.Left,
+                animationSpec = tween(220, easing = FastOutSlowInEasing)
+            ) + fadeOut(animationSpec = tween(180), targetAlpha = 0.94f)
+        },
+        popEnterTransition = {
+            slideIntoContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.Right,
+                animationSpec = tween(260, easing = FastOutSlowInEasing)
+            ) + fadeIn(animationSpec = tween(220), initialAlpha = 0.94f)
+        },
         popExitTransition = {
             slideOutOfContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.Right,
-                animationSpec = tween(150, easing = FastOutSlowInEasing)
+                animationSpec = tween(220, easing = FastOutSlowInEasing)
             )
         }
     ) {
         composable(ROUTE_MAIN_TABS) {
             Scaffold(
+                containerColor = Color.Transparent,
                 topBar = {
                     if (currentTabRoute == BottomNavItem.Schedule.route) {
                         TopAppBar(
-                            modifier = Modifier.then(if (acrylicBarsEnabled) Modifier.shadow(6.dp) else Modifier),
                             title = {
                                 Column(
                                     modifier = Modifier.clickable(enabled = !isViewingCurrentWeek) {
@@ -349,6 +363,12 @@ fun MainAppScaffold(
                                     }
                                 }
                             },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = (if (acrylicBarsEnabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+                                    .copy(alpha = scheduleUiState.settings.weekHeaderAlpha),
+                                scrolledContainerColor = (if (acrylicBarsEnabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+                                    .copy(alpha = scheduleUiState.settings.weekHeaderAlpha)
+                            ),
                             actions = {
                                 if (taskUiState.listMode == TaskListMode.ACTIVE) {
                                     Box {
@@ -455,10 +475,9 @@ fun MainAppScaffold(
                 },
                 bottomBar = {
                     NavigationBar(
-                        modifier = Modifier.then(if (acrylicBarsEnabled) Modifier.shadow(8.dp) else Modifier),
                         containerColor = (if (acrylicBarsEnabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
                             .copy(alpha = scheduleUiState.settings.bottomBarAlpha),
-                        tonalElevation = if (acrylicBarsEnabled) 8.dp else 0.dp
+                        tonalElevation = 0.dp
                     ) {
                         navItems.forEach { item ->
                             NavigationBarItem(
@@ -487,14 +506,15 @@ fun MainAppScaffold(
                         onTaskClick = { task -> selectedTaskId = task.id },
                 onInsertSampleCourses = { scheduleViewModel.insertSampleCourses() },
                 acrylicBarsEnabled = acrylicBarsEnabled,
-                cardShadowsEnabled = cardShadowsEnabled
+                        cardShadowsEnabled = cardShadowsEnabled,
+                        drawBackground = false
                     )
 
                     if (currentTabRoute == BottomNavItem.Tasks.route) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.background)
+                                .background(MaterialTheme.colorScheme.background.copy(alpha = scheduleUiState.settings.globalUiAlpha))
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -617,6 +637,7 @@ fun MainAppScaffold(
                 latestBackup = latestBackup,
                 onBack = { navController.popBackStack() },
                 onOpenDisplaySettings = { navController.navigate(ROUTE_APPEARANCE_DISPLAY) },
+                onOpenTextSettings = { navController.navigate(ROUTE_TEXT_SETTINGS) },
                 onOpenAbout = { navController.navigate(ROUTE_ABOUT) },
                 onUpdateSettings = { updated -> scheduleViewModel.updateSettings(updated) },
                 onUpdateAttendanceRule = { rule -> localPrefs.updateAttendanceRule(rule) },
@@ -641,6 +662,14 @@ fun MainAppScaffold(
                 onUpdateSettings = { scheduleViewModel.updateSettings(it) },
                 onAcrylicBarsChanged = { localPrefs.setAcrylicBarsEnabled(it) },
                 onCardShadowsChanged = { localPrefs.setScheduleCardShadowsEnabled(it) }
+            )
+        }
+
+        composable(ROUTE_TEXT_SETTINGS) {
+            TextSettingsScreen(
+                settings = scheduleUiState.settings,
+                onBack = { navController.popBackStack() },
+                onUpdateSettings = { scheduleViewModel.updateSettings(it) }
             )
         }
 
@@ -671,6 +700,7 @@ fun MainAppScaffold(
                 }
             )
         }
+    }
     }
 
     val pair = selectedCoursePair

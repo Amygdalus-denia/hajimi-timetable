@@ -75,9 +75,7 @@ fun AboutScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(96.dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
+                    modifier = Modifier.size(96.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     AndroidView(
@@ -88,7 +86,7 @@ fun AboutScreen(
                                 setImageDrawable(viewContext.packageManager.getApplicationIcon(viewContext.packageName))
                             }
                         },
-                        modifier = Modifier.fillMaxSize().padding(6.dp)
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
                 Text(

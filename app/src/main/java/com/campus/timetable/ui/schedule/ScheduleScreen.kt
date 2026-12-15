@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.campus.timetable.data.local.entity.AttendanceRecordEntity
+import com.campus.timetable.data.local.entity.AppSettingsEntity
 import com.campus.timetable.data.local.entity.TaskEntity
 import com.campus.timetable.domain.AttendanceRuleConfig
 import com.campus.timetable.domain.CourseLeaveOverride
@@ -81,7 +82,8 @@ fun ScheduleScreen(
     onTaskClick: (TaskEntity) -> Unit,
     onInsertSampleCourses: () -> Unit,
     acrylicBarsEnabled: Boolean = true,
-    cardShadowsEnabled: Boolean = true
+    cardShadowsEnabled: Boolean = true,
+    drawBackground: Boolean = true
 ) {
     val timetable = uiState.timetable
     val totalWeeks = (timetable?.totalWeeks ?: 20).coerceAtLeast(1)
@@ -111,8 +113,8 @@ fun ScheduleScreen(
     }
 
     val context = LocalContext.current
-    val backgroundBitmap = remember(settings.backgroundType, settings.backgroundValue) {
-        if (settings.backgroundType == "IMAGE" && settings.backgroundValue.isNotBlank()) {
+    val backgroundBitmap = remember(settings.backgroundType, settings.backgroundValue, drawBackground) {
+        if (drawBackground && settings.backgroundType == "IMAGE" && settings.backgroundValue.isNotBlank()) {
             try {
                 context.contentResolver.openInputStream(Uri.parse(settings.backgroundValue))?.use {
                     BitmapFactory.decodeStream(it)?.asImageBitmap()
@@ -131,7 +133,7 @@ fun ScheduleScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgColor)
+            .background(if (drawBackground) bgColor else Color.Transparent)
             .pointerInput(swipeThresholdPx) {
                 var totalDragX = 0f
                 detectHorizontalDragGestures(
@@ -154,7 +156,7 @@ fun ScheduleScreen(
                 )
             }
     ) {
-        if (backgroundBitmap != null) {
+        if (drawBackground && backgroundBitmap != null) {
             Image(
                 bitmap = backgroundBitmap,
                 contentDescription = "自定义课表背景",
@@ -211,6 +213,31 @@ fun ScheduleScreen(
                     Button(onClick = onInsertSampleCourses) { Text("填充3门示例课") }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun ScheduleBackdrop(settings: AppSettingsEntity, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val image = remember(settings.backgroundType, settings.backgroundValue) {
+        if (settings.backgroundType == "IMAGE" && settings.backgroundValue.isNotBlank()) {
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(settings.backgroundValue))?.use {
+                    BitmapFactory.decodeStream(it)?.asImageBitmap()
+                }
+            }.getOrNull()
+        } else null
+    }
+    val bgColor = parseColorSafe(settings.backgroundValue, Color(0xFFF7F9FC))
+    Box(modifier.fillMaxSize().background(bgColor)) {
+        if (image != null) {
+            Image(
+                bitmap = image,
+                contentDescription = "自定义课表背景",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
@@ -342,9 +369,16 @@ private fun WeekSchedulePage(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .then(if (isToday && cardShadowsEnabled) Modifier.shadow(4.dp, RoundedCornerShape(10.dp)) else Modifier)
+                        .then(
+                            if (isToday && cardShadowsEnabled) Modifier.shadow(
+                                elevation = 1.5.dp,
+                                shape = RoundedCornerShape(10.dp),
+                                ambientColor = Color.Black.copy(alpha = 0.12f),
+                                spotColor = Color.Black.copy(alpha = 0.12f)
+                            ) else Modifier
+                        )
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (isToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else Color.Transparent)
+                        .background(if (isToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.32f) else Color.Transparent)
                         .padding(vertical = 3.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -363,7 +397,7 @@ private fun WeekSchedulePage(
             }
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        HorizontalDivider(color = Color.White.copy(alpha = 0.12f * settings.weekHeaderAlpha))
 
         // 2. 可滚动主体：左侧时间轴 + 右侧星期列
         Row(
@@ -705,7 +739,14 @@ private fun CourseCardItem(
 
     Box(
         modifier = modifier
-            .then(if (showShadow) Modifier.shadow(5.dp, RoundedCornerShape(cornerRadiusDp.dp)) else Modifier)
+            .then(
+                if (showShadow) Modifier.shadow(
+                    elevation = 2.dp,
+                    shape = RoundedCornerShape(cornerRadiusDp.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.12f),
+                    spotColor = Color.Black.copy(alpha = 0.12f)
+                ) else Modifier
+            )
             .clip(RoundedCornerShape(cornerRadiusDp.dp))
             .background(baseColor)
             .clickable { onClick() }

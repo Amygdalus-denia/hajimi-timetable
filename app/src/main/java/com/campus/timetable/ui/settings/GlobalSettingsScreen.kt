@@ -116,13 +116,6 @@ private val BG_COLOR_PRESETS = listOf(
     "#F7F9FC", "#FFFFFF", "#FFFBEB", "#F0FDF4", "#EFF6FF", "#FDF2F8", "#F1F5F9"
 )
 
-private val TEXT_COLOR_PRESETS = listOf(
-    "#FFFFFF" to "纯白",
-    "#1E293B" to "深灰",
-    "#000000" to "纯黑",
-    "#FEF9C3" to "暖黄"
-)
-
 private val RETAKE_DENOM_OPTIONS = listOf(
     3 to "1/3",
     4 to "1/4 (默认)",
@@ -145,6 +138,7 @@ fun GlobalSettingsScreen(
     latestBackup: BackupSnapshotEntity?,
     onBack: () -> Unit,
     onOpenDisplaySettings: () -> Unit,
+    onOpenTextSettings: () -> Unit,
     onOpenAbout: () -> Unit,
     onUpdateSettings: (AppSettingsEntity) -> Unit,
     onUpdateAttendanceRule: (AttendanceRuleConfig) -> Unit,
@@ -397,42 +391,12 @@ fun GlobalSettingsScreen(
                 buttonText = "设置",
                 onClick = onOpenDisplaySettings
             )
-            BarSliderSettingRow(
-                title = "课程文字大小",
-                valueLabel = "${settings.textSizeSp} sp",
-                value = settings.textSizeSp.toFloat(),
-                valueRange = 10f..16f,
-                onValueChange = { onUpdateSettings(settings.copy(textSizeSp = it.roundToInt())) }
+            ActionSettingRow(
+                title = "文字设置",
+                subtitle = "调整课程文字大小、颜色和周数时间文字颜色",
+                buttonText = "设置",
+                onClick = onOpenTextSettings
             )
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("课程文字颜色", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TEXT_COLOR_PRESETS.forEach { (hex, label) ->
-                        val selected = settings.textColorHex.equals(hex, ignoreCase = true)
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.clickable { onUpdateSettings(settings.copy(textColorHex = hex)) }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(15.dp)
-                                        .clip(CircleShape)
-                                        .background(parseColorSafe(hex, Color.White))
-                                        .border(1.dp, Color.Gray, CircleShape)
-                                )
-                                Text(label, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                }
-            }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("课表背景设置", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
